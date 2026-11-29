@@ -2,13 +2,14 @@
 #include <ArduinoJson.h>
 #include <esp_mac.h>
 #include <esp_system.h>
-#include "light/LightController.h"
-#include "sensors/ThermalGuard.h"
-#include "light/Effects.h"
-#include "service/MqttService.h"
-#include "service/BleService.h"
 #include "config/Secrets.h"
 #include "storage/Storage.h"
+#include "light/LightController.h"
+#include "light/Effects.h"
+#include "sensors/ThermalGuard.h"
+#include "service/BootManager.h"
+#include "service/MqttService.h"
+#include "service/BleService.h"
 #include "service/CommandRouter.h"
 
 /********* Hardware *********/
@@ -20,6 +21,7 @@ const uint8_t PIN_BUTTON = 21;
 const uint8_t PIN_TEMP = 18;
 
 /********* Objects *********/
+BootManager boot;
 LightController light(LightPins(PIN_RED, PIN_GREEN, PIN_BLUE));
 ThermalGuard guard(light, PIN_TEMP);
 EffectEngine effects(light);
@@ -34,11 +36,16 @@ MqttService mqtt;
 #ifndef BLE_IDLE_BEFORE_RETRY_MS
 #define BLE_IDLE_BEFORE_RETRY_MS (5UL * 60UL * 1000UL)  
 #endif
-
-RTC_NOINIT_ATTR uint32_t rtcBleMagic;
-static const uint32_t BLE_BOOT_MAGIC = 0xB1E0B1E0;
+#ifndef WIFI_RETRY_WINDOW_MS
+#define WIFI_RETRY_WINDOW_MS (60UL * 1000UL)
+#endif
+#ifndef PAIRING_TIMEOUT_MS
+#define PAIRING_TIMEOUT_MS (10UL * 60UL * 1000UL)
+#endif
 
 /****** Variables *******/
+BootMode bootMode = BootMode::Normal;
+
   // button
 const uint32_t BTN_DEBOUNCE_DELAY = 50;
 int lastButtonState = HIGH;
@@ -54,6 +61,7 @@ bool wasLinkUp = false;
 uint32_t bleIdleSince = 0;
 bool restartPending = false;
 uint32_t restartAt = 0;
+RestartTo pendingTarget = RestartTo::Normal;
 
 static void seedNetFromSecrets(NetConfig& c) {
   strlcpy(c.ssid, WIFI_SSID, sizeof(c.ssid));
@@ -64,10 +72,23 @@ static void seedNetFromSecrets(NetConfig& c) {
   strlcpy(c.mqttPass, MQTT_PASSWORD, sizeof(c.mqttPass));
 }
 
-static void readDeviceId(char* out) {
-  uint8_t mac[6];
-  esp_read_mac(mac, ESP_MAC_WIFI_STA);
-  snprintf(out, 13, "%02x%02x%02x%02x%02x%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], mac[6]);
+static void scheduleRestart(RestartTo t, uint32_t delayMs) {
+  pendingTarget = t;
+  restartAt = millis() + delayMs;
+  restartPending = true;
+}
+
+static bool applyBlePolicy(const char* s) {
+  bool autoRetry = false;
+  if (strncmp(s, "auto", 4) == 0) autoRetry = true;
+  else if (strncmp(s, "manual", 6) == 0) autoRetry = false;
+  else return false;
+
+  uint8_t minutes = storage.bleRetryMin();
+  const char* colon = strchr(s, ':');
+  if (colon) minutes = constrain(atoi(colon + 1), 1, 60);
+  storage.setBlePolicy(autoRetry, minutes);
+  return true;
 }
 
 void sendStatus(const char* data, const char* topic, bool retained = false) {
@@ -78,18 +99,22 @@ void sendStatus(const char* data, const char* topic, bool retained = false) {
   }
 }
 
-/****** MQTT handlers *******/
-void handleBrightnessFromMqtt(uint8_t brightness) { light.setBrightness(brightness); }
-void handlePowerFromMqtt(bool power) { light.setPower(power); }
-void handleColorFromMqtt(uint8_t r, uint8_t g, uint8_t b) { light.setColor(Rgb{r, g, b}); }
-void handleModeFromMqtt(const ModeCommand& cmd) { 
+/****** Handlers *******/
+void handleBrightness(uint8_t brightness) { light.setBrightness(brightness); }
+void handlePower(bool power) { light.setPower(power); }
+void handleColor(uint8_t r, uint8_t g, uint8_t b) { light.setColor(Rgb{r, g, b}); }
+void handleIdentify() { return; }
+void handleMode(const ModeCommand& cmd) { 
   if (guard.isCritial() && cmd.mode != LightMode::None) {
     sendStatus("Effect blocked due to critical temperature!", mqtt.topicModeMessage);
     return;
   }
   effects.start(cmd);
 }
-void handleRoomFromMqtt(const char* id) {
+
+
+/****** MQTT handlers *******/
+void handleMqttRoom(const char* id) {
   if (id[0] == 0) {
     storage.clearRoomId();
     mqtt.setRoom("");
@@ -102,11 +127,23 @@ void handleRoomFromMqtt(const char* id) {
   }
 }
 
-/****** MQTT handlers *******/
+/****** BLE handlers *******/
 void handleBleCommand(const char* name, const char* payload) {
+  if (strcmp(name, "retrywifi") == 0) {
+    if (hasNetConfig) {
+      ble.notify("retrywifi", "ok");
+      scheduleRestart(RestartTo::WifiRetry, 500);
+    } else {
+      ble.notify("retrywifi", "error");
+    }
+    return;
+  }
+  if (strcmp(name, "blepolicy") == 0) {
+    ble.notify("blepolicy", applyBlePolicy(payload) ? "ok" : "error");
+    return;
+  }
   router.handle(name, payload);
 }
-
 void handleBleProvision(const char* json) {
   StaticJsonDocument<512> doc;
   NetConfig c;
@@ -132,19 +169,20 @@ void handleBleProvision(const char* json) {
 
   Serial.printf("BLE provisioning: %s\n", ok ? "ok" : "error");
   ble.notify("prov", ok ? "ok" : "error");
-  if (ok) {
-    Serial.printf("%s", c.mqttPass);
-    restartPending = true;
-    restartAt = millis() + 2000;
-  }
+  if (ok) { scheduleRestart(RestartTo::Normal, 2000); }
+}
+void handleBlePolicy(const char* payload) {
+  if (!applyBlePolicy(payload)) Serial.println("Invalid BLE policy");
 }
 
-void restartToBle() {
-  Serial.println("No connectevity - switching to BLE mode");
-  rtcBleMagic = BLE_BOOT_MAGIC;
-  delay(100);
-  esp_restart();
+
+bool autoReturnToWifi() {
+  if (!hasNetConfig) return false;
+  BleReason r = boot.bleReason();
+  return r == BleReason::Pairing || (r == BleReason::Fallback);
 }
+
+void restartToBle() { boot.restartInto(RestartTo::Ble); }
 
 bool linkUp() { return bleMode ? ble.statusSubscribed() : mqtt.isConnected(); }
 
@@ -217,10 +255,25 @@ void setup() {
 
   storage.begin();
 
+  #ifdef CLEAR_NET_ON_BOOT
+  storage.clearNetConfig();
+  #endif
+
+  NetConfig net;
+  hasNetConfig = storage.loadNetConfig(net);
+  #ifdef SEED_NET_FROM_SECRETS
+  if (!hasNetConfig) {
+    seedNetFromSecrets(net);
+    storage.saveNetConfig(net);
+  }
+  #endif
+
+  boot.setBeforeRestart([](){ storage.saveState(light.state(), effects.currentParams()); });
+  bootMode = boot.begin(hasNetConfig);
+
   LightState saved;
   EffectParams savedParams;
-  RestorePolicy policy = storage.restorePolicy();
-
+  RestorePolicy policy = boot.softRestart() ? RestorePolicy::Full : storage.restorePolicy();
   if (policy != RestorePolicy::None && storage.loadState(saved, savedParams)) {
     LightMode savedMode = saved.mode;
     bool savedPower = saved.power;
@@ -239,54 +292,52 @@ void setup() {
   light.begin();
   guard.begin();
 
-  router.onPower(handlePowerFromMqtt);
-  router.onColor(handleColorFromMqtt);
-  router.onBrightness(handleBrightnessFromMqtt);
-  router.onMode(handleModeFromMqtt);
+  router.onPower(handlePower);
+  router.onColor(handleColor);
+  router.onBrightness(handleBrightness);
+  router.onMode(handleMode);
+  router.onIdentify(handleIdentify);
 
-  #ifdef CLEAR_NET_ON_BOOT
-  storage.clearNetConfig();
-  #endif
+  mqtt.setRouter(&router);
+  mqtt.setRoom(storage.roomId());
+  mqtt.onRoomChange(handleMqttRoom);
 
-  NetConfig net;
-  hasNetConfig = storage.loadNetConfig(net);
-  #ifdef SEED_NET_FROM_SECRETS
-  if (!hasNetConfig) {
-    seedNetFromSecrets(net);
-    storage.saveNetConfig(net);
-  }
-  #endif
-
-  bool forceBle = (rtcBleMagic == BLE_BOOT_MAGIC);
-  rtcBleMagic = 0;
-  bleMode = !hasNetConfig || forceBle;
-
-  if (bleMode) {
-    char id[13];
-    readDeviceId(id);
+  if (bootMode == BootMode::Ble) {
     ble.onProvision(handleBleProvision);
     ble.onCommand(handleBleCommand);
-    ble.begin(id);
+    ble.begin();
     bleIdleSince = millis();
   } else {
-    mqtt.setRouter(&router);
-    mqtt.setRoom(storage.roomId());
-    mqtt.onRoomChange(handleRoomFromMqtt);
     mqtt.begin(net);
   }
 }
 
 void loop() {
-  if (bleMode) {
+  boot.update();
+
+  if (bootMode == BootMode::Ble) {
     ble.poll();
-    if (ble.clientConnected()) bleIdleSince = millis();
-    else if (hasNetConfig && millis() - bleIdleSince > BLE_IDLE_BEFORE_RETRY_MS) {
-      Serial.println("BLE idle - retrying WiFi");
-      esp_restart();
+    if (ble.clientConnected()) { 
+      bleIdleSince = millis();
+    } else {
+      uint32_t idle = millis() - bleIdleSince;
+      BleReason r = boot.bleReason();
+      if (hasNetConfig && r == BleReason::Pairing && idle >= PAIRING_TIMEOUT_MS) {
+        boot.restartInto(RestartTo::Normal);
+      } 
+      else if (hasNetConfig && r == BleReason::Fallback && storage.bleAutoRetry() && idle >= (storage.bleRetryMin() * 60000UL)) {
+        boot.restartInto(RestartTo::Normal);
+      }
     }
-  } else {
+  } 
+  else {
     mqtt.update();
-    if (mqtt.offlineMs() > BLE_FALLBACK_AFTER_MS) restartToBle();
+    bool connected = mqtt.isConnected();
+    if (connected && !wasMqttConnected) bootMode = BootMode::Normal;
+    wasMqttConnected = connected;
+
+    uint32_t limit = (bootMode == BootMode::WifiRetry) ? WIFI_RETRY_WINDOW_MS : BLE_FALLBACK_AFTER_MS;
+    if (mqtt.offlineMs() > limit) boot.restartInto(RestartTo::Ble);
   }
 
   bool up = linkUp();
@@ -305,6 +356,6 @@ void loop() {
   publishThermal();
   if (storage.stateDueSave()) storage.saveState(light.state(), effects.currentParams());
 
-  if (restartPending && (int32_t)(millis() - restartAt) >= 0) esp_restart();
+  if (restartPending && (int32_t)(millis() - restartAt) >= 0) boot.restartInto(pendingTarget);
   delay(10);
 }
