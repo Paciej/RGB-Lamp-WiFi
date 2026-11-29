@@ -42,7 +42,7 @@ public:
     void setRestorePolicy(RestorePolicy p);
 
     bool bleAutoRetry() const { return bleAuto; }
-    uint8_t bleRetryMin() const { return bleRetry; }
+    uint8_t bleRetryMs() const { return bleRetry * 60000UL; }
     void setBlePolicy(bool autoRetry, uint8_t minutes);
 
     bool loadState(LightState& s, EffectParams& p);
