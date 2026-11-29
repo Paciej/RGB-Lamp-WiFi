@@ -3,26 +3,28 @@
 
 #include "ModeCommand.h"
 
-typedef void (*PowerChangeCallback)(bool);
-typedef void (*ColorChangeCallback)(uint8_t, uint8_t, uint8_t);
-typedef void (*BrightnessChangeCallback)(uint8_t);
-typedef void (*ModeChangeCallback)(const ModeCommand&);
+typedef void (*PowerFn)(bool);
+typedef void (*ColorFn)(uint8_t, uint8_t, uint8_t);
+typedef void (*BrightnessFn)(uint8_t);
+typedef void (*ModeFn)(const ModeCommand&);
+typedef void (*IdenfityFn)();
 
 class CommandRouter {
 private:
-    PowerChangeCallback powerCb = nullptr;
-    ColorChangeCallback colorCb = nullptr;
-    BrightnessChangeCallback brightnessCb = nullptr;
-    ModeChangeCallback modeCb = nullptr;
+    PowerFn powerFn = nullptr;
+    ColorFn colorFn = nullptr;
+    BrightnessFn brightnessFn = nullptr;
+    ModeFn modeFn = nullptr;
+    IdenfityFn identifyFn = nullptr;
 
 public:
+    void onPower(PowerFn fun) { powerFn = fun; }
+    void onColor(ColorFn fun) { colorFn = fun; }
+    void onBrightness(BrightnessFn fun ) { brightnessFn = fun; }
+    void onMode(ModeFn fun) { modeFn = fun; }
+    void onIdentify(IdenfityFn fun) { identifyFn = fun; }
 
-    void onPower(PowerChangeCallback callback) { powerCb = callback; }
-    void onColor(ColorChangeCallback callback) { colorCb = callback; }
-    void onBrightness(BrightnessChangeCallback callback ) { brightnessCb = callback; }
-    void onMode(ModeChangeCallback callback) { modeCb = callback; }
-
-    bool handle(const char* name, const char* payload, bool fromGroup = false);
+    bool handle(const char* name, const char* payload);
 };
 
 #endif
