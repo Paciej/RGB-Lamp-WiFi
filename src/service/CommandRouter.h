@@ -2,12 +2,13 @@
 #define COMMAND_ROUTER_H
 
 #include "light/ModeCommand.h"
+#include "light/Indicator.h"
 
 typedef void (*PowerFn)(bool);
 typedef void (*ColorFn)(uint8_t, uint8_t, uint8_t);
 typedef void (*BrightnessFn)(uint8_t);
 typedef void (*ModeFn)(const ModeCommand&);
-typedef void (*IdenfityFn)();
+typedef void (*IdenfityFn)(const BlinkParams&);
 
 class CommandRouter {
 private:

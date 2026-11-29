@@ -34,7 +34,7 @@ bool CommandRouter::handle(const char* name, const char* payload) {
         return true;
     }
     if(strcmp(name, "identify") == 0) {
-        if (identifyFn && strcmp(payload, "ON") == 0) identifyFn();
+        if (identifyFn && strcmp(payload, "ON") == 0) identifyFn(Blink::IDENTIFY);
         return true;
     }
     return false;

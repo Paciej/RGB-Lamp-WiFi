@@ -11,7 +11,7 @@ struct BlinkParams {
 };
 
 namespace Blink {
-    static const BlinkParams IDENTIFY  = {Rgb(255, 255, 255), 1, 500, 0};
+    static const BlinkParams IDENTIFY  = {Rgb(150, 150, 150), 1, 500, 0};
     static const BlinkParams BLE_ENTRY = {Rgb(0, 0, 255),     5, 400, 300};
     static const BlinkParams BLE_PAIRING  = {Rgb(0, 0, 255),   5, 400, 300};
     static const BlinkParams BLE_FALLBACK = {Rgb(255, 80, 0),  3, 400, 300};
