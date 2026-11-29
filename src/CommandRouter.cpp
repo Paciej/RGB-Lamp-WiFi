@@ -1,6 +1,5 @@
 #include "CommandRouter.h"
 
-
 bool CommandRouter::handle(const char* name, const char* payload) {
     if (strcmp(name, "color") == 0) {
         const char* p = payload;
