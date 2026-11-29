@@ -9,9 +9,11 @@ void Storage::begin() {
     prefs.begin(NS_CFG, false);
     prefs.getString("room", room, sizeof(room));
     room[ROOM_MAX] = 0;
-    uint8_t pol = prefs.getUChar("restore", (uint8_t)RestorePolicy::Color);
+    uint8_t rs = prefs.getUChar("restore", (uint8_t)RestorePolicy::Color);
+    this->bleAuto = prefs.getUChar("bleauto", 1) != 0;
+    this->bleRetry = constrain(prefs.getUChar("bleretry", 10), 1, 60);
     prefs.end();
-    policy = (pol <= (uint8_t)RestorePolicy::Full) ? (RestorePolicy)pol : RestorePolicy::Color;
+    this->rsPolicy = (rs <= (uint8_t)RestorePolicy::Full) ? (RestorePolicy)rs : RestorePolicy::Color;
 }
 
 bool Storage::setRoomId(const char* id) {
@@ -32,11 +34,22 @@ void Storage::clearRoomId() {
 }
 
 void Storage::setRestorePolicy(RestorePolicy p) {
-    if (p == policy) return;
+    if (p == rsPolicy) return;
     prefs.begin(NS_CFG, false);
     prefs.putUChar("restore", (uint8_t)p);
     prefs.end();
-    policy = p;
+    this->rsPolicy = p;
+}
+
+void Storage::setBlePolicy(bool autoRetry, uint8_t minutes) {
+    minutes = constrain(minutes, 1, 60);
+    if (autoRetry == bleAuto && minutes == bleRetry) return;
+    prefs.begin(NS_CFG, false);
+    prefs.putUChar("bleauto", autoRetry ? 1 : 0);
+    prefs.putUChar("bleretry", minutes);
+    prefs.end();
+    this->bleAuto = autoRetry;
+    this->bleRetry = minutes;
 }
 
 bool Storage::loadState(LightState& s, EffectParams& p) {

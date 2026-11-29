@@ -9,7 +9,7 @@
 static const size_t ROOM_MAX = 32;
 static const uint32_t SAVE_DELAY_MS = 5000;
 
-enum class RestorePolicy : uint8_t {None = 0, Color = 1, Full = 2 };
+enum class RestorePolicy : uint8_t { None = 0, Color = 1, Full = 2 };
 
 class Storage {
 private:
@@ -23,11 +23,13 @@ private:
 
     Preferences prefs;
     char room[ROOM_MAX + 1] = {0};
-    RestorePolicy policy = RestorePolicy::Color;
+    RestorePolicy rsPolicy = RestorePolicy::Color;
 
     Persisted last;
     bool haveLast = false;
     bool dirty = false;
+    bool bleAuto = true;
+    uint8_t bleRetry = 10;
     uint32_t dirtyAt = 0;
 
 public:
@@ -36,8 +38,12 @@ public:
     const char* roomId() { return room; }
     bool setRoomId(const char* id);
     void clearRoomId();
-    RestorePolicy restorePolicy() { return policy; }
+    RestorePolicy restorePolicy() { return rsPolicy; }
     void setRestorePolicy(RestorePolicy p);
+
+    bool bleAutoRetry() const { return bleAuto; }
+    uint8_t bleRetryMin() const { return bleRetry; }
+    void setBlePolicy(bool autoRetry, uint8_t minutes);
 
     bool loadState(LightState& s, EffectParams& p);
     void markStateDirty();
