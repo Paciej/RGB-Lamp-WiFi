@@ -9,6 +9,10 @@
 
 using RoomChangeCallback = void (*)(const char* roomId);
 
+
+static const uint32_t WIFI_ATTEMPT_TIMEOUT = 20000;
+static const uint32_t MQTT_BACKOFF_MIN = 2000;
+static const uint32_t MQTT_BACKOFF_MAX = 2000;
 static constexpr size_t MAX_SIZE = 64;
 constexpr const char* infoJson = 
 "{\"schema\":1,"
@@ -22,10 +26,6 @@ constexpr const char* infoJson =
 class LedMqttService {
 private:
     enum class NetState : uint8_t { Idle, WifiConnecting, MqttConnecting, Online };
-
-    static const uint32_t WIFI_ATTEMPT_TIMEOUT = 20000;
-    static const uint32_t MQTT_BACKOFF_MIN = 2000;
-    static const uint32_t MQTT_BACKOFF_MAX = 30000;
 
     RoomChangeCallback roomCallback = nullptr;
     
@@ -96,6 +96,10 @@ public:
     bool isConnected();
     uint32_t offlineMs() const;
     void onRoomChange(RoomChangeCallback callback);
+
+    ~LedMqttService() {
+        delete mqttClient;
+    }
 };
 
 #endif
