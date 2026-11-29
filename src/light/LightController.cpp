@@ -3,6 +3,13 @@
 /****** Private methods ******/
 
 Rgb LightController::computeOutput() const {
+    if (overrideActive) {
+        return Rgb{
+            min(overrideColor.r, outputLimit),
+            min(overrideColor.g, outputLimit),
+            min(overrideColor.b, outputLimit)
+        };
+    }
     if (!_state.power) return Rgb{0, 0, 0};
     const Rgb src = effectActive ? effectColor : _state.color;
     auto scale = [&](uint8_t v) -> uint8_t {
@@ -94,4 +101,16 @@ void LightController::restore(const LightState& st) {
     this->_state = st;
     effectActive = false;
     outputDirty = true;
+}
+
+void LightController::setOverride(Rgb c) { 
+    overrideColor = c;
+    overrideActive = true;
+    outputDirty = true;
+}
+
+void LightController::clearOverride() {
+    if (!overrideActive) return; 
+    overrideActive = false; 
+    outputDirty = false;
 }

@@ -29,8 +29,10 @@ private:
     uint8_t changes = 0;
     bool outputDirty = true;
 
-public:
+    bool overrideActive = false;
+    Rgb overrideColor;
 
+public:
     explicit LightController(const LightPins& pins) : _pins(pins) {}
 
     enum Change : uint8_t {
@@ -52,6 +54,9 @@ public:
     const LightState& state() const { return _state; }
     void markAllChanged() { changes = 0xFF; }
     void restore(const LightState& st);
+
+    void setOverride(Rgb c);
+    void clearOverride();
 };
 
 #endif
