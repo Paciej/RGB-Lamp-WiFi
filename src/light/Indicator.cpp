@@ -17,11 +17,11 @@ void Indicator::update() {
     if (lit) {
         light.clearOverride();
         lit = false;
-        nextAt = now + p.offMs;
         if (++done >= p.count) {
             active = false;
             return;
         }
+        nextAt = now + p.offMs;
     } else {
         light.setOverride(p.color);
         lit = true;
