@@ -1,19 +1,19 @@
-#include "LedMqttService.h"
+#include "MqttService.h"
 #include <esp_mac.h>
 
 // ********* Constructors **********/
 // ---------------------------------
-LedMqttService::LedMqttService() {
+MqttService::MqttService() {
     this->mqttClient = new PubSubClient(this->wifiClient);
 }
 
 // ********* Private Functions ***********/
 // ----------------------------------------
-const char* LedMqttService::commandOf(const char* topic) const {
+const char* MqttService::commandOf(const char* topic) const {
     return strncmp(topic, pf_cmd, cmdLen) == 0 ? topic + cmdLen : nullptr;
 }
 
-void LedMqttService::sendInfo() {
+void MqttService::sendInfo() {
     char topic[48];
     int n = snprintf(topic, sizeof(topic), "candelum/%s/info", device_id);
     if (n < 0 || n >= (int)sizeof(topic)) return;
@@ -23,20 +23,20 @@ void LedMqttService::sendInfo() {
 }
 
 
-void LedMqttService::startWifi() {
+void MqttService::startWifi() {
     Serial.printf("Connecting to WiFi: %s\n", cfg.ssid);
     WiFi.begin(cfg.ssid, cfg.wifiPass);
     state = NetState::WifiConnecting;
     stateSince = millis();
 }
 
-void LedMqttService::enterMqttConnecting(uint32_t now) {
+void MqttService::enterMqttConnecting(uint32_t now) {
     state = NetState::MqttConnecting;
     backoff = MQTT_BACKOFF_MIN;
     nextAttempt = now;
 }
 
-void LedMqttService::tryMqttConnect() {
+void MqttService::tryMqttConnect() {
     Serial.println("Attempting MQTT connection...");
     const char* user = cfg.user[0] ? cfg.user : nullptr;
     const char* pass = cfg.user[0] ? cfg.mqttPass : nullptr;
@@ -57,7 +57,7 @@ void LedMqttService::tryMqttConnect() {
     }
 }
 
-void LedMqttService::callback(char* topic, byte* payload, unsigned int length) {
+void MqttService::callback(char* topic, byte* payload, unsigned int length) {
     if (length > MAX_SIZE) {
         Serial.printf("Payload too long: %u\n", length);
         return;
@@ -95,7 +95,7 @@ void LedMqttService::callback(char* topic, byte* payload, unsigned int length) {
 
 //********* Public Functions ***********/
 // ----------------------------------------
-void LedMqttService::begin(const NetConfig& config) {
+void MqttService::begin(const NetConfig& config) {
     this->cfg = config;
 
     uint8_t mac[6];
@@ -125,7 +125,7 @@ void LedMqttService::begin(const NetConfig& config) {
     startWifi();
 }
 
-void LedMqttService::update() {
+void MqttService::update() {
    uint32_t now = millis();
 
     switch (state) {
@@ -171,14 +171,14 @@ void LedMqttService::update() {
     }
 }
 
-void LedMqttService::sendData(const char* data, const char* topic, bool retained) {
+void MqttService::sendData(const char* data, const char* topic, bool retained) {
     if (state != NetState::Online) return;
     char t[MAX_SIZE];
     snprintf(t, sizeof(t), "%s%s", pf_status, topic);
     mqttClient->publish(t, data, retained);
 }
 
-void LedMqttService::setRoom(const char* roomId) {
+void MqttService::setRoom(const char* roomId) {
     char newRoom[sizeof(pf_room)] = {0};
     if (roomId && roomId[0]) {
         int n = snprintf(newRoom, sizeof(newRoom), "candelum/group/%s/cmd/#", roomId);
@@ -198,14 +198,14 @@ void LedMqttService::setRoom(const char* roomId) {
     roomLen = pf_room[0] ? strlen(pf_room) - 1 : 0;
 }
 
-bool LedMqttService::isConnected() {
+bool MqttService::isConnected() {
     return state == NetState::Online && mqttClient->connected();
 }
 
-uint32_t LedMqttService::offlineMs() const {
+uint32_t MqttService::offlineMs() const {
     return state == NetState::Online ? 0 : millis() - offlineSince;
 }
 
-void LedMqttService::onRoomChange(RoomChangeCallback callback) {
+void MqttService::onRoomChange(RoomChangeCallback callback) {
     this->roomCallback = callback;
 }
