@@ -3,7 +3,7 @@
 
 #include <OneWire.h>
 #include <DallasTemperature.h>
-#include "LightController.h"
+#include "light/LightController.h"
 
 struct ThermalConfig {
     float critTemp;

@@ -3,7 +3,7 @@
 
 #include <WiFi.h>
 #include <PubSubClient.h>
-#include "NetConfig.h"
+#include "config/NetConfig.h"
 #include "CommandRouter.h"
 
 using RoomChangeCallback = void (*)(const char* roomId);
