@@ -5,4 +5,5 @@
 .vscode/launch.json
 .vscode/ipch
 .vscode/extensions.json
-src/Secrets.cpp
+src/config/Secrets.cpp
+src/config/*
