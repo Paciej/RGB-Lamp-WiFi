@@ -9,7 +9,6 @@
 
 using RoomChangeCallback = void (*)(const char* roomId);
 
-
 static const uint32_t WIFI_ATTEMPT_TIMEOUT = 20000;
 static const uint32_t MQTT_BACKOFF_MIN = 2000;
 static const uint32_t MQTT_BACKOFF_MAX = 2000;
