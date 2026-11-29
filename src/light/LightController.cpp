@@ -112,5 +112,5 @@ void LightController::setOverride(Rgb c) {
 void LightController::clearOverride() {
     if (!overrideActive) return; 
     overrideActive = false; 
-    outputDirty = false;
+    outputDirty = true;
 }
