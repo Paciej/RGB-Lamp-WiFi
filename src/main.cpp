@@ -104,7 +104,7 @@ void handleRoomFromMqtt(const char* id) {
 
 /****** MQTT handlers *******/
 void handleBleCommand(const char* name, const char* payload) {
-  router.handle(name, payload, false);
+  router.handle(name, payload);
 }
 
 void handleBleProvision(const char* json) {
@@ -256,8 +256,6 @@ void setup() {
     storage.saveNetConfig(net);
   }
   #endif
-
-  Serial.printf("IP: %s, Port: %u, name: %s, pass: %s", net.host, net.port, net.user, net.mqttPass);
 
   bool forceBle = (rtcBleMagic == BLE_BOOT_MAGIC);
   rtcBleMagic = 0;
