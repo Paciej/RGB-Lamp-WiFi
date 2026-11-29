@@ -1,7 +1,7 @@
 #ifndef COMMAND_ROUTER_H
 #define COMMAND_ROUTER_H
 
-#include "ModeCommand.h"
+#include "light/ModeCommand.h"
 
 typedef void (*PowerFn)(bool);
 typedef void (*ColorFn)(uint8_t, uint8_t, uint8_t);

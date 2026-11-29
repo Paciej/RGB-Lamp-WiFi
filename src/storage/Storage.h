@@ -2,9 +2,9 @@
 #define STORAGE_H
 
 #include <Preferences.h>
-#include "LightState.h"
-#include "Effects.h"
-#include "NetConfig.h"
+#include "light/LightState.h"
+#include "light/Effects.h"
+#include "config/NetConfig.h"
 
 static const size_t ROOM_MAX = 32;
 static const uint32_t SAVE_DELAY_MS = 5000;

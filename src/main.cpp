@@ -2,14 +2,14 @@
 #include <ArduinoJson.h>
 #include <esp_mac.h>
 #include <esp_system.h>
-#include "LightController.h"
-#include "ThermalGuard.h"
-#include "Effects.h"
-#include "LedMqttService.h"
-#include "BleService.h"
-#include "Secrets.h"
-#include "Storage.h"
-#include "CommandRouter.h"
+#include "light/LightController.h"
+#include "sensors/ThermalGuard.h"
+#include "light/Effects.h"
+#include "service/LedMqttService.h"
+#include "service/BleService.h"
+#include "config/Secrets.h"
+#include "storage/Storage.h"
+#include "service/CommandRouter.h"
 
 /********* Hardware *********/
   // Pins
