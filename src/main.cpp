@@ -58,7 +58,7 @@ uint32_t restartAt = 0;
 static void seedNetFromSecrets(NetConfig& c) {
   strlcpy(c.ssid, WIFI_SSID, sizeof(c.ssid));
   strlcpy(c.wifiPass, WIFI_PASSWORD, sizeof(c.wifiPass));
-  strlcpy(c.host, MQTT_BROKER, sizeof(c.host));
+  strlcpy(c.host, MQTT_BROKER_HOST, sizeof(c.host));
   c.port = MQTT_BROKER_PORT;
   strlcpy(c.user, MQTT_USERNAME, sizeof(c.user));
   strlcpy(c.mqttPass, MQTT_PASSWORD, sizeof(c.mqttPass));
