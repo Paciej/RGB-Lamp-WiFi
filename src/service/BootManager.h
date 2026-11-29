@@ -23,7 +23,7 @@ public:
 
     BleReason bleReason() const { return reason; }
     bool softRestart() const { return softBoot; }
-    bool setBeforeRestart(void (*fn)()) { beforeRestart = fn; }
+    void setBeforeRestart(void (*fn)()) { beforeRestart = fn; }
     [[noreturn]] void restartInto(RestartTo target);
 };
 

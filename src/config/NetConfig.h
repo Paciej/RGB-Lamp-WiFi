@@ -6,7 +6,7 @@
 struct NetConfig {
   char ssid[33]     = {0};
   char wifiPass[65] = {0};
-  char host[64]     = {0};   // IP lub nazwa brokera
+  char host[64]     = {0};
   uint16_t port     = 1883;
   char user[33]     = {0};
   char mqttPass[33] = {0};
