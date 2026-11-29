@@ -6,6 +6,7 @@
 #include "storage/Storage.h"
 #include "light/LightController.h"
 #include "light/Effects.h"
+#include "light/Indicator.h"
 #include "sensors/ThermalGuard.h"
 #include "service/BootManager.h"
 #include "service/MqttService.h"
@@ -25,6 +26,7 @@ BootManager boot;
 LightController light(LightPins(PIN_RED, PIN_GREEN, PIN_BLUE));
 ThermalGuard guard(light, PIN_TEMP);
 EffectEngine effects(light);
+Indicator indicator(light);
 Storage storage;
 CommandRouter router;
 BleService ble;
@@ -79,12 +81,12 @@ static void scheduleRestart(RestartTo t, uint32_t delayMs) {
 }
 
 static bool applyBlePolicy(const char* s) {
-  bool autoRetry = false;
+  bool autoRetry;
   if (strncmp(s, "auto", 4) == 0) autoRetry = true;
   else if (strncmp(s, "manual", 6) == 0) autoRetry = false;
   else return false;
 
-  uint8_t minutes = storage.bleRetryMin();
+  uint8_t minutes = storage.bleRetryMs() / 60000UL;
   const char* colon = strchr(s, ':');
   if (colon) minutes = constrain(atoi(colon + 1), 1, 60);
   storage.setBlePolicy(autoRetry, minutes);
@@ -103,7 +105,7 @@ void sendStatus(const char* data, const char* topic, bool retained = false) {
 void handleBrightness(uint8_t brightness) { light.setBrightness(brightness); }
 void handlePower(bool power) { light.setPower(power); }
 void handleColor(uint8_t r, uint8_t g, uint8_t b) { light.setColor(Rgb{r, g, b}); }
-void handleIdentify() { return; }
+void handleIdentify(const BlinkParams& bp) { indicator.blink(bp); }
 void handleMode(const ModeCommand& cmd) { 
   if (guard.isCritial() && cmd.mode != LightMode::None) {
     sendStatus("Effect blocked due to critical temperature!", mqtt.topicModeMessage);
@@ -111,7 +113,6 @@ void handleMode(const ModeCommand& cmd) {
   }
   effects.start(cmd);
 }
-
 
 /****** MQTT handlers *******/
 void handleMqttRoom(const char* id) {
@@ -171,20 +172,12 @@ void handleBleProvision(const char* json) {
   ble.notify("prov", ok ? "ok" : "error");
   if (ok) { scheduleRestart(RestartTo::Normal, 2000); }
 }
-void handleBlePolicy(const char* payload) {
-  if (!applyBlePolicy(payload)) Serial.println("Invalid BLE policy");
-}
-
 
 bool autoReturnToWifi() {
   if (!hasNetConfig) return false;
   BleReason r = boot.bleReason();
   return r == BleReason::Pairing || (r == BleReason::Fallback);
 }
-
-void restartToBle() { boot.restartInto(RestartTo::Ble); }
-
-bool linkUp() { return bleMode ? ble.statusSubscribed() : mqtt.isConnected(); }
 
 void updateButton() {
   int reading = digitalRead(PIN_BUTTON);
@@ -303,6 +296,7 @@ void setup() {
   mqtt.onRoomChange(handleMqttRoom);
 
   if (bootMode == BootMode::Ble) {
+    indicator.blink(boot.bleReason() == BleReason::Fallback ? Blink::BLE_FALLBACK : Blink::BLE_PAIRING);
     ble.onProvision(handleBleProvision);
     ble.onCommand(handleBleCommand);
     ble.begin();
@@ -325,7 +319,7 @@ void loop() {
       if (hasNetConfig && r == BleReason::Pairing && idle >= PAIRING_TIMEOUT_MS) {
         boot.restartInto(RestartTo::Normal);
       } 
-      else if (hasNetConfig && r == BleReason::Fallback && storage.bleAutoRetry() && idle >= (storage.bleRetryMin() * 60000UL)) {
+      else if (hasNetConfig && r == BleReason::Fallback && storage.bleAutoRetry() && idle >= storage.bleRetryMs()) {
         boot.restartInto(RestartTo::Normal);
       }
     }
@@ -340,7 +334,7 @@ void loop() {
     if (mqtt.offlineMs() > limit) boot.restartInto(RestartTo::Ble);
   }
 
-  bool up = linkUp();
+  bool up = bleMode ? ble.statusSubscribed() : mqtt.isConnected();
   if (up && !wasLinkUp) light.markAllChanged();
   wasLinkUp = up;
 
@@ -351,6 +345,7 @@ void loop() {
     effects.update();
   }
 
+  indicator.update();
   light.update();
   publishChanges();
   publishThermal();
