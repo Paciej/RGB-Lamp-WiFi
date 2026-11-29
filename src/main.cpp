@@ -5,7 +5,7 @@
 #include "light/LightController.h"
 #include "sensors/ThermalGuard.h"
 #include "light/Effects.h"
-#include "service/LedMqttService.h"
+#include "service/MqttService.h"
 #include "service/BleService.h"
 #include "config/Secrets.h"
 #include "storage/Storage.h"
@@ -26,7 +26,7 @@ EffectEngine effects(light);
 Storage storage;
 CommandRouter router;
 BleService ble;
-LedMqttService mqtt;
+MqttService mqtt;
 
 #ifndef BLE_FALLBACK_AFTER_MS
 #define BLE_FALLBACK_AFTER_MS (5UL * 60UL * 1000UL) 

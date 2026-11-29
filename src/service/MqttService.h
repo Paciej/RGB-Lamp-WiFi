@@ -21,7 +21,7 @@ constexpr const char* infoJson =
     "\"modes\":[\"None\",\"Wave\",\"Candle\",\"Pulse\"],"
     "\"temperature\":true}}";
 
-class LedMqttService {
+class MqttService {
 private:
     enum class NetState : uint8_t { Idle, WifiConnecting, MqttConnecting, Online };
 
@@ -84,7 +84,7 @@ public:
     const char* topicModeStatus =   "mode";         
     const char* topicModeMessage =  "mode/message"; 
 
-    LedMqttService();
+    MqttService();
 
     void begin(const NetConfig& config);
     void update();
@@ -95,7 +95,7 @@ public:
     uint32_t offlineMs() const;
     void onRoomChange(RoomChangeCallback callback);
 
-    ~LedMqttService() {
+    ~MqttService() {
         delete mqttClient;
     }
 };

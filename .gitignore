@@ -6,4 +6,3 @@
 .vscode/ipch
 .vscode/extensions.json
 src/config/Secrets.cpp
-src/config/*
