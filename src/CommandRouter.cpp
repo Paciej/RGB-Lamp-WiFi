@@ -1,7 +1,7 @@
 #include "CommandRouter.h"
 
 
-bool CommandRouter::handle(const char* name, const char* payload, bool fromGroup) {
+bool CommandRouter::handle(const char* name, const char* payload) {
     if (strcmp(name, "color") == 0) {
         const char* p = payload;
         char* end;
@@ -14,24 +14,28 @@ bool CommandRouter::handle(const char* name, const char* payload, bool fromGroup
                 p = end + 1;
             }
         }
-        if (colorCb) colorCb((uint8_t)constrain(v[0], 0, 255),
+        if (colorFn) colorFn((uint8_t)constrain(v[0], 0, 255),
                             (uint8_t)constrain(v[1], 0, 255),
                             (uint8_t)constrain(v[2], 0, 255));
         return true;
     }
-    else if (strcmp(name, "brightness") == 0) {
-        if (brightnessCb) brightnessCb((uint8_t)constrain(atoi(payload), 0, 255));
+    if (strcmp(name, "brightness") == 0) {
+        if (brightnessFn) brightnessFn((uint8_t)constrain(atoi(payload), 0, 255));
         return true;
     }
-    else if (strcmp(name, "mode") == 0) {
+    if (strcmp(name, "mode") == 0) {
         ModeCommand cmd;
-        if (parseModeCommand(payload, cmd) && modeCb) modeCb(cmd);
+        if (parseModeCommand(payload, cmd) && modeFn) modeFn(cmd);
         return true;
     }
-    else if (strcmp(name, "power") == 0) {
-        if (!powerCb) return true;
-        if (strcmp(payload, "ON") == 0) powerCb(true);
-        else if (strcmp(payload, "OFF") == 0) powerCb(false);
+    if (strcmp(name, "power") == 0) {
+        if (!powerFn) return true;
+        if (strcmp(payload, "ON") == 0) powerFn(true);
+        else if (strcmp(payload, "OFF") == 0) powerFn(false);
+        return true;
+    }
+    if(strcmp(name, "identify") == 0) {
+        if (identifyFn && strcmp(payload, "ON") == 0) identifyFn();
         return true;
     }
     return false;
