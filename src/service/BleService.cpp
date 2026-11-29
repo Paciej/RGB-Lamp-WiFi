@@ -6,11 +6,13 @@ static const char* CMD_UUID    = "c4a1e002-7b0d-4f3a-9c21-5d8e0f1a2b30";
 static const char* STATUS_UUID = "c4a1e003-7b0d-4f3a-9c21-5d8e0f1a2b30";
 static const char* ID_UUID     = "c4a1e004-7b0d-4f3a-9c21-5d8e0f1a2b30";
 
-void BleService::begin(const char* deviceId) {
+void BleService::begin() {
     if (!queue) queue = xQueueCreate(4, sizeof(Msg));
 
+    uint8_t mac[6];
+    esp_read_mac(mac, ESP_MAC_WIFI_STA);
     char name[24];
-    snprintf(name, sizeof(name), "Candelum-%s", deviceId+8);
+    snprintf(name, sizeof(name), "Candelum-%02x%02x", mac[4], mac[5]);
 
     NimBLEDevice::init(name);
     NimBLEDevice::setMTU(247);
@@ -25,7 +27,7 @@ void BleService::begin(const char* deviceId) {
     chCmd = svc->createCharacteristic(CMD_UUID,  NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_ENC);
     chStatus = svc->createCharacteristic(STATUS_UUID, NIMBLE_PROPERTY::NOTIFY);
     chId = svc->createCharacteristic(ID_UUID, NIMBLE_PROPERTY::READ);
-    chId->setValue(deviceId);
+    chId->setValue(name);
 
     chProv->setCallbacks(this);
     chCmd->setCallbacks(this);

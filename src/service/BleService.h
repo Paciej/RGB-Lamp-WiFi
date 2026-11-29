@@ -3,6 +3,7 @@
 
 #include <Arduino.h>
 #include <NimBLEDevice.h>
+#include "BootManager.h"
 
 using ProvisionHandler = void (*)(const char* json);
 using CommandHandler = void (*)(const char* name, const char* payload);
@@ -28,7 +29,7 @@ public:
     void onProvision(ProvisionHandler h) { provHandler = h; }
     void onCommand(CommandHandler h) { cmdHandler = h; }
 
-    void begin(const char* deviceId);
+    void begin();
     void poll();
     void notify(const char* name, const char* payload);
 
