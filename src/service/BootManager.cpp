@@ -10,7 +10,7 @@ BootMode BootManager::begin(bool hasNetConfig) {
     esp_reset_reason_t rr = esp_reset_reason();
     Serial.printf("Reset reason: %d\n", rr);
 
-    softBoot = (rr == ESP_RST_SW);
+    this->softBoot = (rr == ESP_RST_SW);
     uint32_t cmd = softBoot ? rtcBootCmd : 0;
     rtcBootCmd = 0;
 
