@@ -90,7 +90,7 @@ void LedMqttService::callback(char* topic, byte* payload, unsigned int length) {
     }
     if (fromGroup && strcmp(name, topicMode) != 0) return;
 
-    if (router) router->handle(name, buf, fromGroup);
+    if (router) router->handle(name, buf);
 }
 
 //********* Public Functions ***********/
