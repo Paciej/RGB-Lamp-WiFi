@@ -9,6 +9,7 @@
 #include "light/Indicator.h"
 #include "sensors/ThermalGuard.h"
 #include "service/BootManager.h"
+#include "service/TimeSync.h"
 #include "service/MqttService.h"
 #include "service/BleService.h"
 #include "service/CommandRouter.h"
@@ -23,6 +24,7 @@ const uint8_t PIN_TEMP = 18;
 
 /********* Objects *********/
 BootManager boot;
+NetConfig net;
 LightController light(LightPins(PIN_RED, PIN_GREEN, PIN_BLUE));
 ThermalGuard guard(light, PIN_TEMP);
 EffectEngine effects(light);
@@ -252,7 +254,6 @@ void setup() {
   storage.clearNetConfig();
   #endif
 
-  NetConfig net;
   hasNetConfig = storage.loadNetConfig(net);
   #ifdef SEED_NET_FROM_SECRETS
   if (!hasNetConfig) {
@@ -275,7 +276,6 @@ void setup() {
     light.restore(saved);
 
     if (policy == RestorePolicy::Full && savedMode != LightMode::None) {
-      savedParams.startAt =  effectNowMs();
       effects.start(savedMode, savedParams);
     }
 
@@ -327,7 +327,11 @@ void loop() {
   else {
     mqtt.update();
     bool connected = mqtt.isConnected();
-    if (connected && !wasMqttConnected) bootMode = BootMode::Normal;
+    if (connected && !wasMqttConnected) {
+      light.markAllChanged();
+      bootMode = BootMode::Normal;
+      timesync::begin(net.host);
+    }
     wasMqttConnected = connected;
 
     uint32_t limit = (bootMode == BootMode::WifiRetry) ? WIFI_RETRY_WINDOW_MS : BLE_FALLBACK_AFTER_MS;
