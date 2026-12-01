@@ -49,7 +49,7 @@ void LightController::setColor(Rgb color) {
     if (!_state.power) return;
     _state.color = color;
     if (_state.mode != LightMode::None) {
-        _state.mode == LightMode::None;
+        _state.mode = LightMode::None;
         changes |= CH_MODE;
     }
     effectActive = false;
