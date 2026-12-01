@@ -7,7 +7,7 @@
 struct EffectParams {
     Rgb color;
     uint32_t periodMs;
-    uint32_t startAt;
+    uint64_t startAt;
 };
 
 struct EffectScratch {
@@ -17,7 +17,7 @@ struct EffectScratch {
     int16_t current;
 };
 
-using EffectFn = Rgb (*)(const EffectParams&, uint32_t t, EffectScratch&);
+using EffectFn = Rgb (*)(const EffectParams&, uint64_t t, EffectScratch&);
 
 struct EffectDef {
     const char* name;
@@ -31,7 +31,7 @@ struct EffectDef {
 const char* modeToString(LightMode mode);
 bool modeFromString(const char* s, LightMode& out);
 
-uint32_t effectNowMs();
+uint64_t effectNowMs();
 
 class EffectEngine {
 private:

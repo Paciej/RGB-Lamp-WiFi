@@ -1,12 +1,13 @@
 #include "Effects.h"
+#include "service/TimeSync.h"
 
 /****** Effect functions ******/
-static float phase01(const EffectParams& p, uint32_t t) {
+static float phase01(const EffectParams& p, uint64_t t) {
     uint32_t period = p.periodMs ? p.periodMs : 1;
     return (float)((t - p.startAt) % period) / (float)period;
 }
 
-static Rgb waveFx(const EffectParams& p, uint32_t t, EffectScratch&) {
+static Rgb waveFx(const EffectParams& p, uint64_t t, EffectScratch&) {
     float a = phase01(p, t) * TWO_PI;
     return Rgb(
         (uint8_t)((sin(a) + 1.f) * 127.5f),
@@ -15,14 +16,14 @@ static Rgb waveFx(const EffectParams& p, uint32_t t, EffectScratch&) {
     );
 }
 
-static Rgb pulseFx(const EffectParams& p, uint32_t t, EffectScratch&) {
+static Rgb pulseFx(const EffectParams& p, uint64_t t, EffectScratch&) {
     float a = phase01(p, t) * TWO_PI;
     float f = (sin(a) + 1.f) / 2.f; 
 
     return Rgb(p.color.r * f, p.color.g * f, p.color.b * f);
 }
 
-static Rgb candleFx(const EffectParams& p, uint32_t t, EffectScratch& s) {
+static Rgb candleFx(const EffectParams& p, uint64_t t, EffectScratch& s) {
     if (t - s.lastFlicker > s.interval) {
         s.lastFlicker = t;
         s.target = random(120, 256);
@@ -56,14 +57,17 @@ const char* modeToString(LightMode m) { return defOf(m).name; }
 bool modeFromString(const char* s, LightMode& out) {
     for (uint8_t i = 0; i < sizeof(EFFECTS) / sizeof(EFFECTS[0]); i++) {
         if (strcmp(s, EFFECTS[i].name) == 0) {
-        out = (LightMode)i;
-        return true;
+            out = (LightMode)i;
+            Serial.printf("Light Mode: %s\n", modeToString(out));
+            return true;
         }
     }
     return false;
 }
 
-uint32_t effectNowMs() { return millis(); }
+uint64_t effectNowMs() { 
+    return timesync::synced() ? timesync::nowMs() : millis();
+}
 
 /******* EFFECT ENGINE *******/
 void EffectEngine::arm(LightMode m, const EffectParams& p) {
@@ -76,7 +80,7 @@ bool EffectEngine::start(const ModeCommand& cmd) {
     const EffectDef& d = defOf(cmd.mode);
 
     EffectParams p = d.defaults;
-    p.startAt = effectNowMs();
+    p.startAt = 0;
 
     if (d.usesColor) p.color = cmd.hasColor ? cmd.color : light.state().color;
     if (cmd.hasPeriod && d.maxPeriod > 0) {
@@ -95,7 +99,6 @@ bool EffectEngine::start(LightMode mode, const EffectParams& params) {
 
 void EffectEngine::update() {
     LightMode m = light.state().mode;
-
     if (m != active) {
         if (m == LightMode::None) { active = m; return; }
         EffectParams p = defOf(m).defaults;
