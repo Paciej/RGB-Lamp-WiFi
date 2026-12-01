@@ -13,7 +13,6 @@ void timesync::begin(const char* host) {
     g_started = true;
     strlcpy(g_host, host, sizeof(g_host));
     sntp_set_time_sync_notification_cb(onSync);
-    sntp_set_sync_mode(SNTP_SYNC_MODE_SMOOTH);
     sntp_set_sync_interval(15UL * 60UL * 1000UL);
     configTime(0, 0, g_host, "pool.ntp.org");
 }
