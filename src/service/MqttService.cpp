@@ -3,12 +3,14 @@
 
 // ********* Constructors **********/
 // ---------------------------------
+
 MqttService::MqttService() {
     this->mqttClient = new PubSubClient(this->wifiClient);
 }
 
 // ********* Private Functions ***********/
 // ----------------------------------------
+
 const char* MqttService::commandOf(const char* topic) const {
     return strncmp(topic, pf_cmd, cmdLen) == 0 ? topic + cmdLen : nullptr;
 }
@@ -95,6 +97,7 @@ void MqttService::callback(char* topic, byte* payload, unsigned int length) {
 
 //********* Public Functions ***********/
 // ----------------------------------------
+
 void MqttService::begin(const NetConfig& config) {
     this->cfg = config;
 
