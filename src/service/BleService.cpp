@@ -11,6 +11,9 @@ void BleService::begin() {
 
     uint8_t mac[6];
     esp_read_mac(mac, ESP_MAC_WIFI_STA);
+    char device_id[13];
+    snprintf(device_id, sizeof(device_id), "%02x%02x%02x%02x%02x%02x",
+            mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
     char name[24];
     snprintf(name, sizeof(name), "Candelum-%02x%02x", mac[4], mac[5]);
 
@@ -27,7 +30,7 @@ void BleService::begin() {
     chCmd = svc->createCharacteristic(CMD_UUID,  NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_ENC);
     chStatus = svc->createCharacteristic(STATUS_UUID, NIMBLE_PROPERTY::NOTIFY);
     chId = svc->createCharacteristic(ID_UUID, NIMBLE_PROPERTY::READ);
-    chId->setValue(name);
+    chId->setValue(device_id);
 
     chProv->setCallbacks(this);
     chCmd->setCallbacks(this);
