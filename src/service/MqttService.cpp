@@ -46,6 +46,7 @@ void MqttService::tryMqttConnect() {
     if (mqttClient->connect(device_id, user, pass, willTopic, 1, true, "offline")) {
         mqttClient->subscribe(pf_cmd, 1);
         mqttClient->subscribe(pf_cfg, 1);
+        mqttClient->subscribe("candelum/group/all/cmd/#", 1);
         if (pf_room[0]) mqttClient->subscribe(pf_room, 1);
         sendInfo();
         state = NetState::Online;
@@ -86,12 +87,15 @@ void MqttService::callback(char* topic, byte* payload, unsigned int length) {
         name = topic + roomLen;
         fromGroup = true;
     }
+    if (!name && strncmp(topic, "candelum/group/all/cmd/", 23) == 0) {
+        name = topic + 23;    }
     if (!name) {
         Serial.println("This topic has wrong prefix - light won't process it");
         return;
     }
-    if (fromGroup && strcmp(name, topicMode) != 0) return;
+    // if (fromGroup && strcmp(name, topicMode) != 0) return;
 
+    Serial.printf("MQTT: Command name: %s\n", name);
     if (router) router->handle(name, buf);
 }
 

@@ -30,7 +30,7 @@ void BleService::begin() {
     chCmd = svc->createCharacteristic(CMD_UUID,  NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_ENC);
     chStatus = svc->createCharacteristic(STATUS_UUID, NIMBLE_PROPERTY::NOTIFY);
     chId = svc->createCharacteristic(ID_UUID, NIMBLE_PROPERTY::READ);
-    chId->setValue(device_id);
+    chId->setValue((const uint8_t*)device_id, strlen(device_id));
 
     chProv->setCallbacks(this);
     chCmd->setCallbacks(this);
