@@ -58,11 +58,15 @@ private:
     // TOPICS
     // ---------------------------------------------
     // Subscribe
+
     const char* topicPower = "power";
     const char* topicColor = "color";
     const char* topicBrightness = "brightness";
     const char* topicMode =  "mode";
     const char* topicRoom = "room";
+
+    // Last will
+    const char* topicConnection =   "connection";   
 
     void callback(char* topic, byte* payload, unsigned int length);
     const char* commandOf(const char* topic) const;
@@ -72,20 +76,6 @@ private:
     void sendInfo();
 
 public:
-    // TOPICS
-    // ---------------------------------------------
-    // Publish
-    const char* topicPowerStatus =  "power";        
-    const char* topicConnection =   "connection";   
-    const char* topicTemp =         "temperature";  
-    const char* topicTempMessage =  "temperature/message";
-    const char* topicColorStatus =  "color";        
-    const char* topicColorMessage = "color/message";
-    const char* topicBrightnessStatus = "brightness";
-    const char* topicModeStatus =   "mode";         
-    const char* topicModeMessage =  "mode/message"; 
-
-    MqttService();
 
     void begin(const NetConfig& config);
     void update();
@@ -98,6 +88,7 @@ public:
 
     ~MqttService() {
         delete mqttClient;
+        delete router;
     }
 };
 

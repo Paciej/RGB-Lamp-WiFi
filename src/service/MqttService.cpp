@@ -1,13 +1,6 @@
 #include "MqttService.h"
 #include <esp_mac.h>
 
-// ********* Constructors **********/
-// ---------------------------------
-
-MqttService::MqttService() {
-    this->mqttClient = new PubSubClient(this->wifiClient);
-}
-
 // ********* Private Functions ***********/
 // ----------------------------------------
 
@@ -103,6 +96,7 @@ void MqttService::callback(char* topic, byte* payload, unsigned int length) {
 // ----------------------------------------
 
 void MqttService::begin(const NetConfig& config) {
+    this->mqttClient = new PubSubClient(this->wifiClient);
     this->cfg = config;
 
     uint8_t mac[6];
