@@ -13,6 +13,7 @@
 #include "service/MqttService.h"
 #include "service/BleService.h"
 #include "service/CommandRouter.h"
+#include "service/Topics.h"
 
 /********* Hardware *********/
   // Pins
@@ -110,7 +111,7 @@ void handleColor(uint8_t r, uint8_t g, uint8_t b) { light.setColor(Rgb{r, g, b})
 void handleIdentify(const BlinkParams& bp) { indicator.blink(bp); }
 void handleMode(const ModeCommand& cmd) { 
   if (guard.isCritial() && cmd.mode != LightMode::None) {
-    sendStatus("Effect blocked due to critical temperature!", mqtt.topicModeMessage);
+    sendStatus("Effect blocked due to critical temperature!", Topic::TempMsg);
     return;
   }
   effects.start(cmd);
@@ -211,36 +212,36 @@ void publishChanges() {
   if (!bleMode && !mqtt.isConnected()) return;
   const LightState& s = light.state();
 
-  if (ch && LightController::CH_COLOR) {
+  if (ch & LightController::CH_COLOR) {
     char msg[16];
     snprintf(msg, sizeof(msg), "%u,%u,%u", s.color.r, s.color.g, s.color.b);
-    sendStatus(msg, mqtt.topicColorStatus, true);
+    sendStatus(msg, Topic::Color, true);
   }
-  if (ch & LightController::CH_BRIGHTNESS) sendStatus(String(s.brightness).c_str(), mqtt.topicBrightnessStatus, true);
-  if (ch & LightController::CH_POWER)      sendStatus(s.power ? "ON" : "OFF", mqtt.topicPowerStatus, true);
-  if (ch & LightController::CH_MODE)       sendStatus(modeToString(s.mode), mqtt.topicModeStatus);
+  if (ch & LightController::CH_BRIGHTNESS) sendStatus(String(s.brightness).c_str(), Topic::Brightness, true);
+  if (ch & LightController::CH_POWER)      sendStatus(s.power ? "ON" : "OFF", Topic::Power, true);
+  if (ch & LightController::CH_MODE)       sendStatus(modeToString(s.mode), Topic::Mode);
 }
 
 void publishThermal() {
   uint8_t ev = guard.takeEvents();
-  if (!ev || !mqtt.isConnected()) return;
+  if (!ev || (!mqtt.isConnected() && !bleMode)) return;
 
   if (ev & ThermalGuard::EV_TEMP_CHANGED) {
-    sendStatus(String(guard.temperature()).c_str() , mqtt.topicTemp);
+    sendStatus(String(guard.temperature()).c_str() , Topic::Temp);
   }
   if (ev & ThermalGuard::EV_ALARM) {
     char msg[64];
     snprintf(msg, sizeof(msg), "%s %f%c", "ALARM TEMP: Temperature is over ", guard.critTemp(), 'C');
-    sendStatus(msg, mqtt.topicTempMessage);
+    sendStatus(msg, Topic::TempMsg);
   }
   if (ev & ThermalGuard::EV_RECOVERED) {
-    sendStatus("Temperature cooled down. All functions are available" , mqtt.topicTempMessage);
+    sendStatus("Temperature cooled down. All functions are available" , Topic::TempMsg);
   }
   if (ev & ThermalGuard::EV_SENSOR_ERROR) {
-    sendStatus("Temperature sensor does not work properly" , mqtt.topicTempMessage);
+    sendStatus("Temperature sensor does not work properly" , Topic::TempMsg);
   }
   if (ev & ThermalGuard::EV_SENSOR_OK) {
-    sendStatus("Temperature sensor is working again" , mqtt.topicTempMessage);
+    sendStatus("Temperature sensor is working again" , Topic::TempMsg);
   }
 }
 
@@ -296,6 +297,7 @@ void setup() {
   mqtt.onRoomChange(handleMqttRoom);
 
   if (bootMode == BootMode::Ble) {
+    bleMode = true;
     indicator.blink(boot.bleReason() == BleReason::Fallback ? Blink::BLE_FALLBACK : Blink::BLE_PAIRING);
     ble.onProvision(handleBleProvision);
     ble.onCommand(handleBleCommand);
