@@ -96,6 +96,10 @@ static bool applyBlePolicy(const char* s) {
   return true;
 }
 
+bool linkUp() {
+  return bleMode ? ble.statusSubscribed() : mqtt.isConnected(); 
+}
+
 void sendStatus(const char* data, const char* topic, bool retained = false) {
   if  (bleMode) { 
     ble.notify(topic, data); 
@@ -209,7 +213,7 @@ void publishChanges() {
   uint8_t ch = light.takeChanges();
   if (!ch) return;
   storage.markStateDirty();
-  if (!bleMode && !mqtt.isConnected()) return;
+  if (!linkUp()) return;
   const LightState& s = light.state();
 
   if (ch & LightController::CH_COLOR) {
@@ -224,7 +228,7 @@ void publishChanges() {
 
 void publishThermal() {
   uint8_t ev = guard.takeEvents();
-  if (!ev || (!mqtt.isConnected() && !bleMode)) return;
+  if (!ev || !linkUp()) return;
 
   if (ev & ThermalGuard::EV_TEMP_CHANGED) {
     sendStatus(String(guard.temperature()).c_str() , Topic::Temp);
@@ -292,10 +296,6 @@ void setup() {
   router.onMode(handleMode);
   router.onIdentify(handleIdentify);
 
-  mqtt.setRouter(&router);
-  mqtt.setRoom(storage.roomId());
-  mqtt.onRoomChange(handleMqttRoom);
-
   if (bootMode == BootMode::Ble) {
     bleMode = true;
     indicator.blink(boot.bleReason() == BleReason::Fallback ? Blink::BLE_FALLBACK : Blink::BLE_PAIRING);
@@ -305,13 +305,16 @@ void setup() {
     bleIdleSince = millis();
   } else {
     mqtt.begin(net);
+    mqtt.setRouter(&router);
+    mqtt.setRoom(storage.roomId());
+    mqtt.onRoomChange(handleMqttRoom);
   }
 }
 
 void loop() {
   boot.update();
 
-  if (bootMode == BootMode::Ble) {
+  if (bleMode) {
     ble.poll();
     if (ble.clientConnected()) { 
       bleIdleSince = millis();
@@ -340,7 +343,7 @@ void loop() {
     if (mqtt.offlineMs() > limit) boot.restartInto(RestartTo::Ble);
   }
 
-  bool up = bleMode ? ble.statusSubscribed() : mqtt.isConnected();
+  bool up = linkUp();
   if (up && !wasLinkUp) light.markAllChanged();
   wasLinkUp = up;
 
