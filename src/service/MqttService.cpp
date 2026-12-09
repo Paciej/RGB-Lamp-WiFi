@@ -88,12 +88,12 @@ void MqttService::callback(char* topic, byte* payload, unsigned int length) {
         fromGroup = true;
     }
     if (!name && strncmp(topic, "candelum/group/all/cmd/", 23) == 0) {
-        name = topic + 23;    }
+        name = topic + 23;
+    }
     if (!name) {
         Serial.println("This topic has wrong prefix - light won't process it");
         return;
     }
-    // if (fromGroup && strcmp(name, topicMode) != 0) return;
 
     Serial.printf("MQTT: Command name: %s\n", name);
     if (router) router->handle(name, buf);

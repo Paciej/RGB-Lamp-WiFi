@@ -14,7 +14,8 @@ static const uint32_t MQTT_BACKOFF_MAX = 3000;
 static constexpr size_t MAX_SIZE = 64;
 constexpr const char* infoJson = 
 "{\"schema\":1,"
-"\"fw\":\"0.2.0\","
+"\"fw\":\"0.7.0\","
+"\"name\":\"RGB light\","
 "\"capabilities\":{"
     "\"color\":true,"
     "\"brightness\":true,"
